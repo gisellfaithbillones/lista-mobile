@@ -1,4 +1,4 @@
-# Event Services Directory - Design Guidelines
+# Lista - Event Services Directory Design Guidelines
 
 ## Brand Identity
 
