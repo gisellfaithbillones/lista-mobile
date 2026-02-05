@@ -1,12 +1,20 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
-import ModalScreen from "@/screens/ModalScreen";
+import SearchResultsScreen from "@/screens/SearchResultsScreen";
+import BusinessProfileScreen from "@/screens/BusinessProfileScreen";
+import ReviewsScreen from "@/screens/ReviewsScreen";
+import ProviderDashboardScreen from "@/screens/ProviderDashboardScreen";
+import CreateBusinessScreen from "@/screens/CreateBusinessScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
 export type RootStackParamList = {
   Main: undefined;
-  Modal: undefined;
+  SearchResults: { query?: string; categoryId?: string };
+  BusinessProfile: { businessId: string };
+  Reviews: { businessId: string };
+  ProviderDashboard: { businessId: string };
+  CreateBusiness: { businessId?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -22,11 +30,38 @@ export default function RootStackNavigator() {
         options={{ headerShown: false }}
       />
       <Stack.Screen
-        name="Modal"
-        component={ModalScreen}
+        name="SearchResults"
+        component={SearchResultsScreen}
         options={{
-          presentation: "modal",
-          headerTitle: "Modal",
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="BusinessProfile"
+        component={BusinessProfileScreen}
+        options={{
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="Reviews"
+        component={ReviewsScreen}
+        options={{
+          headerTitle: "Reviews",
+        }}
+      />
+      <Stack.Screen
+        name="ProviderDashboard"
+        component={ProviderDashboardScreen}
+        options={{
+          headerTitle: "My Business",
+        }}
+      />
+      <Stack.Screen
+        name="CreateBusiness"
+        component={CreateBusinessScreen}
+        options={{
+          headerTitle: "Create Business",
         }}
       />
     </Stack.Navigator>
