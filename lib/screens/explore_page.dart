@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../data/repository.dart';
 import '../data/locations.dart';
-import '../data/categories.dart';
+import '../services/category_service.dart';
 import '../models/models.dart';
 import '../widgets/search_bar.dart';
 import '../widgets/themed_text.dart';
@@ -20,19 +20,23 @@ class ExplorePage extends StatefulWidget {
 class _ExplorePageState extends State<ExplorePage> {
   List<Business> _allBusinesses = [];
   List<Business> _searchResults = [];
+  List<Map<String, dynamic>> _categories = [];
   String _query = '';
   bool _isLoading = true;
+  bool _isLoadingCategories = true;
   String? _selectedRegion;
   String? _selectedCity;
    String? _selectedBarangay;
   String? _selectedCategoryId;
   double? _minRating;
   bool _onlyTravels = false;
+  final _categoryService = CategoryService();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadCategories();
   }
 
   Future<void> _load() async {
@@ -42,6 +46,39 @@ class _ExplorePageState extends State<ExplorePage> {
       _allBusinesses = list;
       _isLoading = false;
     });
+  }
+
+  Future<void> _loadCategories() async {
+    print('ExplorePage: Starting to load categories...');
+    try {
+      final categories = await _categoryService.getAllCategories();
+      print('ExplorePage: Successfully loaded ${categories.length} categories');
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _isLoadingCategories = false;
+      });
+    } catch (e) {
+      print('ExplorePage: Failed to load categories: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoadingCategories = false;
+      });
+      // Silently fail - categories will just be empty
+    }
+  }
+
+  String getCategoryName(String categoryId) {
+    try {
+      // Try to match by converting both to strings for comparison
+      final category = _categories.firstWhere(
+        (c) => c['id'].toString() == categoryId,
+        orElse: () => <String, dynamic>{},
+      );
+      return category['name'] as String? ?? 'Unknown';
+    } catch (_) {
+      return 'Unknown';
+    }
   }
 
   Future<void> _onSearchChanged(String value) async {
@@ -215,16 +252,17 @@ class _ExplorePageState extends State<ExplorePage> {
                                 spacing: Spacing.sm,
                                 runSpacing: Spacing.sm,
                                 children: [
-                                  for (final c in categories)
+                                  for (final c in _categories)
                                     _CategoryChip(
-                                      label: c.name,
-                                      selected: c.id == tempCategoryId,
+                                      label: c['name'] as String,
+                                      selected: c['id'].toString() == tempCategoryId,
                                       onTap: () {
                                         setModalState(() {
+                                          final categoryId = c['id'].toString();
                                           tempCategoryId =
-                                              c.id == tempCategoryId
+                                              categoryId == tempCategoryId
                                                   ? null
-                                                  : c.id;
+                                                  : categoryId;
                                         });
                                       },
                                     ),
@@ -565,12 +603,13 @@ class _ExplorePageState extends State<ExplorePage> {
         borderRadius: BorderRadius.circular(BorderRadiusValues.lg),
         boxShadow: AppShadows.card,
       ),
-      padding: const EdgeInsets.all(Spacing.lg),
+      padding: EdgeInsets.all(compact ? Spacing.md : Spacing.lg),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: 80,
+            height: compact ? 70 : 80,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(BorderRadiusValues.md),
               gradient: const LinearGradient(
@@ -580,22 +619,24 @@ class _ExplorePageState extends State<ExplorePage> {
               ),
             ),
           ),
-          const SizedBox(height: Spacing.md),
+          SizedBox(height: compact ? Spacing.sm : Spacing.md),
           ThemedText(b.name, type: ThemedTextType.h4),
-          const SizedBox(height: Spacing.xs),
+          SizedBox(height: compact ? 2 : Spacing.xs),
           ThemedText(
             getCategoryName(b.categoryId),
             type: ThemedTextType.small,
           ),
-          const SizedBox(height: Spacing.xs),
+          SizedBox(height: compact ? 2 : Spacing.xs),
           RatingStars(rating: b.ratingAvg, count: b.ratingCount),
-          const SizedBox(height: Spacing.xs),
+          SizedBox(height: compact ? 2 : Spacing.xs),
           Row(
             children: [
               Expanded(
                 child: ThemedText(
                   '${b.location.city}, ${b.location.region}',
                   type: ThemedTextType.small,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (b.catersOutsideArea == true) ...[
@@ -644,11 +685,12 @@ class _ExplorePageState extends State<ExplorePage> {
 
     return Scaffold(
       backgroundColor: colors.backgroundRoot,
-      body: Padding(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: const [
@@ -841,25 +883,32 @@ class _ExplorePageState extends State<ExplorePage> {
               onFilterPress: _openFilters,
             ),
             if (_query.isEmpty) ...[
-              const SizedBox(height: Spacing.lg),
-              Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.sm,
-                children: [
-                  for (final c in categories)
-                    _CategoryChip(
-                      label: c.name,
-                      selected: c.id == _selectedCategoryId,
-                      onTap: () {
-                        setState(() {
-                          _selectedCategoryId =
-                              c.id == _selectedCategoryId ? null : c.id;
-                        });
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: Spacing.lg),
+              const SizedBox(height: Spacing.md),
+              if (_isLoadingCategories)
+                const SizedBox(
+                  height: 40,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                Wrap(
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
+                  children: [
+                    for (final c in _categories)
+                      _CategoryChip(
+                        label: c['name'] as String,
+                        selected: c['id'].toString() == _selectedCategoryId,
+                        onTap: () {
+                          setState(() {
+                            final categoryId = c['id'].toString();
+                            _selectedCategoryId =
+                                categoryId == _selectedCategoryId ? null : categoryId;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              const SizedBox(height: Spacing.md),
             ] else ...[
               const SizedBox(height: Spacing.md),
               ThemedText(
@@ -888,6 +937,7 @@ class _ExplorePageState extends State<ExplorePage> {
                                       _applyFilters(_searchResults)[index]),
                             ))
                       : ListView(
+                          shrinkWrap: false,
                           children: [
                             if (_featured.isNotEmpty) ...[
                               const SectionHeader(
@@ -956,6 +1006,7 @@ class _ExplorePageState extends State<ExplorePage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
