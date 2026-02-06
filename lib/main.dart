@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'theme/app_theme.dart';
 import 'screens/explore_page.dart';
 import 'screens/favorites_page.dart';
 import 'screens/profile_page.dart';
+import 'screens/log_in_page.dart';
 
 void main() {
   runApp(const ListaApp());
@@ -35,13 +38,81 @@ class ListaApp extends StatelessWidget {
         ),
       ),
       themeMode: ThemeMode.system,
-      home: const MainShell(),
+      home: const AuthGate(),
     );
   }
 }
 
+/// Decides whether to show login or the main app shell
+/// based on a persisted "logged in" flag.
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool? _isLoggedIn; // null = loading
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAuthState();
+  }
+
+  Future<void> _loadAuthState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final value = prefs.getBool('isLoggedIn') ?? false;
+    setState(() {
+      _isLoggedIn = value;
+    });
+  }
+
+  Future<void> _handleLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isLoggedIn', true);
+    setState(() {
+      _isLoggedIn = true;
+    });
+  }
+
+  Future<void> _handleLogout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isLoggedIn', false);
+    setState(() {
+      _isLoggedIn = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // While loading, show a simple splash
+    if (_isLoggedIn == null) {
+      final colors = AppColors.light;
+      return Scaffold(
+        backgroundColor: colors.backgroundRoot,
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (_isLoggedIn == true) {
+      return MainShell(onLogout: _handleLogout);
+    }
+
+    return LoginPage(onLogin: _handleLogin);
+  }
+}
+
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({
+    super.key,
+    this.onLogout,
+  });
+
+  final VoidCallback? onLogout;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -61,10 +132,10 @@ class _MainShellState extends State<MainShell> {
       body: SafeArea(
         child: IndexedStack(
           index: _index,
-          children: const [
-            ExplorePage(),
-            FavoritesPage(),
-            ProfilePage(),
+          children: [
+            const ExplorePage(),
+            const FavoritesPage(),
+            ProfilePage(onLogout: widget.onLogout),
           ],
         ),
       ),
@@ -95,3 +166,4 @@ class _MainShellState extends State<MainShell> {
     );
   }
 }
+

@@ -7,7 +7,12 @@ import '../models/business_draft.dart';
 import 'my_business_page.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({
+    super.key,
+    this.onLogout,
+  });
+
+  final VoidCallback? onLogout;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -197,7 +202,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 borderRadius: BorderRadius.circular(BorderRadiusValues.lg),
                 boxShadow: AppShadows.card,
               ),
-              child: const Column(
+              child: Column(
                 children: [
                   _SettingsRow(
                     icon: Icons.notifications_none,
@@ -210,6 +215,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   _SettingsRow(
                     icon: Icons.info_outline,
                     label: 'About',
+                  ),
+                  _SettingsRow(
+                    icon: Icons.logout,
+                    label: 'Log out',
+                    onTap: widget.onLogout,
                   ),
                 ],
               ),
@@ -225,10 +235,12 @@ class _ProfilePageState extends State<ProfilePage> {
 class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
   const _SettingsRow({
     required this.icon,
     required this.label,
+    this.onTap,
   });
 
   @override
@@ -238,7 +250,7 @@ class _SettingsRow extends StatelessWidget {
     final colors = isDark ? AppColors.dark : AppColors.light;
 
     return InkWell(
-      onTap: () {},
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Spacing.lg,
