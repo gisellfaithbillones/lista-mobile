@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme/app_theme.dart';
 import 'screens/explore_page.dart';
 import 'screens/favorites_page.dart';
 import 'screens/profile_page.dart';
 import 'screens/log_in_page.dart';
+import 'services/auth_service.dart';
 
 void main() {
   runApp(const ListaApp());
@@ -54,6 +54,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   bool? _isLoggedIn; // null = loading
+  final _authService = AuthService();
 
   @override
   void initState() {
@@ -62,24 +63,21 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _loadAuthState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final value = prefs.getBool('isLoggedIn') ?? false;
+    final isAuthenticated = await _authService.isAuthenticated();
     setState(() {
-      _isLoggedIn = value;
+      _isLoggedIn = isAuthenticated;
     });
   }
 
   Future<void> _handleLogin() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', true);
+    // Token is already saved by AuthService.signIn()
     setState(() {
       _isLoggedIn = true;
     });
   }
 
   Future<void> _handleLogout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', false);
+    await _authService.logout();
     setState(() {
       _isLoggedIn = false;
     });

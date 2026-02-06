@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/themed_text.dart';
 import '../widgets/app_button.dart';
+import '../services/user_service.dart';
 import 'create_business_flow.dart';
 import '../models/business_draft.dart';
 import 'my_business_page.dart';
@@ -20,6 +21,40 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   BusinessDraft? _business;
+  final _userService = UserService();
+  Map<String, dynamic>? _userProfile;
+  bool _isLoadingProfile = true;
+  String? _profileError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    setState(() {
+      _isLoadingProfile = true;
+      _profileError = null;
+    });
+
+    try {
+      final profile = await _userService.getProfile();
+      if (mounted) {
+        setState(() {
+          _userProfile = profile;
+          _isLoadingProfile = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _profileError = e.toString();
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +87,18 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             const SizedBox(height: Spacing.md),
-            const ThemedText('My Account', type: ThemedTextType.h3),
+            if (_isLoadingProfile)
+              const CircularProgressIndicator()
+            else if (_profileError != null)
+              ThemedText(
+                'Error loading profile',
+                type: ThemedTextType.h3,
+              )
+            else
+              ThemedText(
+                _userProfile?['fullName'] as String? ?? 'My Account',
+                type: ThemedTextType.h3,
+              ),
             const SizedBox(height: Spacing.xs),
             ThemedText(
               'Manage your profile and business',
