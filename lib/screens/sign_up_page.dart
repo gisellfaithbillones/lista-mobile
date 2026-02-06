@@ -2,9 +2,96 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/themed_text.dart';
+import '../services/user_service.dart';
 
-class SignUpPage extends StatelessWidget {
+class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
+  State<SignUpPage> createState() => _SignUpPageState();
+}
+
+class _SignUpPageState extends State<SignUpPage> {
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _cityIdController = TextEditingController(text: '1');
+
+  final _userService = UserService();
+
+  bool _isLoading = false;
+  String? _errorMessage;
+  String? _successMessage;
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _phoneController.dispose();
+    _passwordController.dispose();
+    _cityIdController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleCustomerSignUp() async {
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+    final cityIdText = _cityIdController.text.trim();
+
+    if (firstName.isEmpty ||
+        lastName.isEmpty ||
+        phone.isEmpty ||
+        password.isEmpty ||
+        cityIdText.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please fill in all fields.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    final cityId = int.tryParse(cityIdText);
+    if (cityId == null) {
+      setState(() {
+        _errorMessage = 'City ID must be a number.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      await _userService.signUpCustomer(
+        firstName: firstName,
+        lastName: lastName,
+        phoneNumber: phone,
+        cityId: cityId,
+        password: password,
+      );
+
+      setState(() {
+        _successMessage = 'Account created! You can now sign in.';
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage =
+            'Sign-up failed. Please check your details and try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +199,8 @@ class SignUpPage extends StatelessWidget {
                     type: ThemedTextType.small,
                   ),
                   const SizedBox(height: Spacing.xs),
-                  const _ThemedTextField(
+                  _ThemedTextField(
+                    controller: _firstNameController,
                     hintText: 'John',
                     keyboardType: TextInputType.name,
                   ),
@@ -125,7 +213,8 @@ class SignUpPage extends StatelessWidget {
                     type: ThemedTextType.small,
                   ),
                   const SizedBox(height: Spacing.xs),
-                  const _ThemedTextField(
+                  _ThemedTextField(
+                    controller: _lastNameController,
                     hintText: 'Doe',
                     keyboardType: TextInputType.name,
                   ),
@@ -138,9 +227,24 @@ class SignUpPage extends StatelessWidget {
                     type: ThemedTextType.small,
                   ),
                   const SizedBox(height: Spacing.xs),
-                  const _ThemedTextField(
+                  _ThemedTextField(
+                    controller: _phoneController,
                     hintText: '09XXXXXXXXX',
                     keyboardType: TextInputType.phone,
+                  ),
+
+                  const SizedBox(height: Spacing.lg),
+
+                  // City ID
+                  const ThemedText(
+                    'City ID',
+                    type: ThemedTextType.small,
+                  ),
+                  const SizedBox(height: Spacing.xs),
+                  _ThemedTextField(
+                    controller: _cityIdController,
+                    hintText: '1',
+                    keyboardType: TextInputType.number,
                   ),
 
                   const SizedBox(height: Spacing.lg),
@@ -151,14 +255,32 @@ class SignUpPage extends StatelessWidget {
                     type: ThemedTextType.small,
                   ),
                   const SizedBox(height: Spacing.xs),
-                  const _ThemedTextField(
+                  _ThemedTextField(
+                    controller: _passwordController,
                     hintText: 'At least 8 characters',
                     obscureText: true,
                   ),
 
                   const SizedBox(height: Spacing.lg),
 
-                  // (role is implicitly "customer", so no field needed)
+                  if (_errorMessage != null) ...[
+                    ThemedText(
+                      _errorMessage!,
+                      type: ThemedTextType.small,
+                      color: Colors.redAccent,
+                    ),
+                    const SizedBox(height: Spacing.md),
+                  ],
+                  if (_successMessage != null) ...[
+                    ThemedText(
+                      _successMessage!,
+                      type: ThemedTextType.small,
+                      color: Colors.green,
+                    ),
+                    const SizedBox(height: Spacing.md),
+                  ],
+
+                  // (role is implicitly "customer", hard-coded in service)
                   SizedBox(
                     height: Spacing.buttonHeight,
                     child: ElevatedButton(
@@ -173,22 +295,24 @@ class SignUpPage extends StatelessWidget {
                         elevation: 4,
                         shadowColor: colors.shadow,
                       ),
-                      onPressed: () {
-                        // TODO: Call customer sign up API with:
-                        // {
-                        //   "firstName": ...,
-                        //   "lastName": ...,
-                        //   "phoneNumber": ...,
-                        //   "password": ...,
-                        //   "role": "customer"
-                        // }
-                      },
-                      child: const ThemedText(
-                        'Sign up',
-                        type: ThemedTextType.button,
-                        lightColor: Colors.white,
-                        darkColor: Colors.white,
-                      ),
+                      onPressed: _isLoading ? null : _handleCustomerSignUp,
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : const ThemedText(
+                              'Sign up',
+                              type: ThemedTextType.button,
+                              lightColor: Colors.white,
+                              darkColor: Colors.white,
+                            ),
                     ),
                   ),
 
@@ -458,11 +582,13 @@ class ProviderSignUpPage extends StatelessWidget {
 
 class _ThemedTextField extends StatelessWidget {
   const _ThemedTextField({
+    this.controller,
     required this.hintText,
     this.obscureText = false,
     this.keyboardType,
   });
 
+  final TextEditingController? controller;
   final String hintText;
   final bool obscureText;
   final TextInputType? keyboardType;
@@ -487,6 +613,7 @@ class _ThemedTextField extends StatelessWidget {
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
       child: TextField(
+        controller: controller,
         obscureText: obscureText,
         keyboardType: keyboardType,
         style: AppTypography.body.copyWith(color: colors.text),

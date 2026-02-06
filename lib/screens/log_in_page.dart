@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/themed_text.dart';
+import '../services/auth_service.dart';
 import 'sign_up_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -18,6 +19,57 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
+
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _authService = AuthService();
+
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSignIn() async {
+    final identifier = _identifierController.text.trim();
+    final password = _passwordController.text;
+
+    if (identifier.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter both identifier and password.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await _authService.signIn(
+        identifier: identifier,
+        password: password,
+      );
+
+      // If backend returns 2xx, consider it a success and continue.
+      widget.onLogin?.call();
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Sign-in failed. Please check your details and try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +113,7 @@ class _LoginPageState extends State<LoginPage> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
+                          icon: const Icon(Icons.arrow_back, color: Color(0xFF1C4454)),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
                         const Expanded(
@@ -69,8 +121,8 @@ class _LoginPageState extends State<LoginPage> {
                             child: ThemedText(
                               "Don't have an account?",
                               type: ThemedTextType.small,
-                              lightColor: Colors.white70,
-                              darkColor: Colors.white70,
+                              lightColor: Color(0xFF1C4454),
+                              darkColor: Color(0xFF1C4454),
                             ),
                           ),
                         ),
@@ -83,7 +135,7 @@ class _LoginPageState extends State<LoginPage> {
                             );
                           },
                           style: TextButton.styleFrom(
-                            backgroundColor: Colors.white.withOpacity(0.2),
+                            backgroundColor: Color(0xFF1C4454).withOpacity(0.2),
                             padding: const EdgeInsets.symmetric(
                               horizontal: Spacing.md,
                               vertical: Spacing.xs,
@@ -97,7 +149,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: const ThemedText(
                             'Get Started',
                             type: ThemedTextType.small,
-                            lightColor: Colors.white,
+                            lightColor: Color(0xFF1C4454),
                             darkColor: Colors.white,
                           ),
                         ),
@@ -163,14 +215,16 @@ class _LoginPageState extends State<LoginPage> {
                       const SizedBox(height: Spacing.xl),
 
                       // Username field
-                      const _ThemedTextField(
-                        hintText: 'Username',
+                      _ThemedTextField(
+                        controller: _identifierController,
+                        hintText: 'Phone number or username',
                         keyboardType: TextInputType.text,
                       ),
                       const SizedBox(height: Spacing.md),
 
                       // Password field
                       _PasswordTextField(
+                        controller: _passwordController,
                         hintText: 'Password',
                         obscureText: _obscurePassword,
                         onToggleVisibility: () {
@@ -205,18 +259,20 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: Spacing.xl),
 
+                      if (_errorMessage != null) ...[
+                        ThemedText(
+                          _errorMessage!,
+                          type: ThemedTextType.small,
+                          color: Colors.redAccent,
+                        ),
+                        const SizedBox(height: Spacing.lg),
+                      ],
+
                       // Sign in button with gradient
                       Container(
                         height: Spacing.buttonHeight,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              colors.primary,
-                              colors.primaryNavy,
-                            ],
-                          ),
+                          color: const Color(0xFF1C4454),
                           borderRadius: BorderRadius.circular(
                             BorderRadiusValues.lg,
                           ),
@@ -225,17 +281,28 @@ class _LoginPageState extends State<LoginPage> {
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: widget.onLogin,
+                            onTap: _isLoading ? null : _handleSignIn,
                             borderRadius: BorderRadius.circular(
                               BorderRadiusValues.lg,
                             ),
-                            child: const Center(
-                              child: ThemedText(
-                                'Sign in',
-                                type: ThemedTextType.button,
-                                lightColor: Colors.white,
-                                darkColor: Colors.white,
-                              ),
+                            child: Center(
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          Colors.white,
+                                        ),
+                                      ),
+                                    )
+                                  : const ThemedText(
+                                      'Sign in',
+                                      type: ThemedTextType.button,
+                                      lightColor: Colors.white,
+                                      darkColor: Colors.white,
+                                    ),
                             ),
                           ),
                         ),
@@ -311,10 +378,12 @@ class _LoginPageState extends State<LoginPage> {
 
 class _ThemedTextField extends StatelessWidget {
   const _ThemedTextField({
+    this.controller,
     required this.hintText,
     this.keyboardType,
   });
 
+  final TextEditingController? controller;
   final String hintText;
   final TextInputType? keyboardType;
 
@@ -337,6 +406,7 @@ class _ThemedTextField extends StatelessWidget {
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
       child: TextField(
+        controller: controller,
         keyboardType: keyboardType,
         style: AppTypography.body.copyWith(color: colors.text),
         decoration: InputDecoration(
@@ -355,11 +425,13 @@ class _ThemedTextField extends StatelessWidget {
 
 class _PasswordTextField extends StatelessWidget {
   const _PasswordTextField({
+    this.controller,
     required this.hintText,
     required this.obscureText,
     required this.onToggleVisibility,
   });
 
+  final TextEditingController? controller;
   final String hintText;
   final bool obscureText;
   final VoidCallback onToggleVisibility;
@@ -386,6 +458,7 @@ class _PasswordTextField extends StatelessWidget {
         children: [
           Expanded(
             child: TextField(
+              controller: controller,
               obscureText: obscureText,
               style: AppTypography.body.copyWith(color: colors.text),
               decoration: InputDecoration(
